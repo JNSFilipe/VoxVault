@@ -37,7 +37,8 @@ work can be done before it is needed.
 
 2. **Kept audio.** `CachedEngine` (`src/audio/audioCache.ts`) wraps Kokoro and keeps the WAV of
    every passage it synthesises in `<configDir>/local-tts/audio-cache/`, one file per passage,
-   named by a SHA-256 of the voice, the weights build and the passage's spoken text. A passage
+   named by a SHA-256 of the voice, the weights build and the passage's spoken text (ADR 0043
+   later dropped the weights build from the key). A passage
    is found by its text, not by note or position, so an edit re-synthesises only the passages
    it changed. Only audio is kept; the file name is a hash, and no note text or path is written.
    The cache has a size budget (default 500 MB) and drops the passages used longest ago.

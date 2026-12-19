@@ -21,7 +21,7 @@ is what makes highlighting possible, and it is the load-bearing idea in the code
 |---|---|
 | **chunk** | One sentence of the queue. `SpeechChunk` in `src/audio/types.ts`. |
 | **passage** | One utterance handed to the engine: consecutive sentences of a paragraph joined up to `GROUP_CHARS` (`Unit` in `player.ts`, planned by `planUnits`). |
-| **kept audio** | The WAV of a passage, stored by `AudioCache` under a hash of voice, weights build and text, so it plays again without synthesis (ADR 0042). |
+| **kept audio** | The WAV of a passage, stored by `AudioCache` under a hash of model, voice and text, so it plays again without synthesis on any weights build or device (ADRs 0042, 0043). |
 | **source offset** | A character position in the note's **raw markdown**, not in the spoken text. |
 | **`sourceIndex`** | Per-character array on a chunk: `sourceIndex[i]` is the raw offset that produced `text[i]`. Survives stripping. |
 | **engine** | A speech backend implementing `SpeechEngine`. Kokoro is the only one (ADR 0042); `CachedEngine` wraps it with kept audio, and every read speaks through that. |

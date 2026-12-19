@@ -18,7 +18,7 @@ import { Player, planUnits, unlockMediaElement } from "./audio/player";
 import type { SpeechChunk, VoiceInfo } from "./audio/types";
 import { nextParagraphStart, previousParagraphStart } from "./audio/paragraphs";
 import { AudioCache, CachedEngine, vaultAudioStore, type AudioCacheUsage } from "./audio/audioCache";
-import { pregenerate, type PregenerateProgress } from "./audio/pregenerate";
+import { pregenerate, type PassageKeeper, type PregenerateProgress } from "./audio/pregenerate";
 import { extractChunks, type ExtractOptions } from "./text/extract";
 import { platformSegmenters } from "./text/segment";
 import { resolveStoredVoice } from "./audio/voiceChoice";
@@ -1674,14 +1674,28 @@ export default class LocalTtsReaderPlugin extends Plugin {
 		};
 		const totals = { done: 0, total: 0, alreadyKept: 0 };
 		const started = Date.now();
+		let helper: KokoroEngine | null = null;
 		try {
 			await this.selectVoiceIfNeeded(await this.usableVoices());
+			helper = await this.startGenerationHelper();
+			const voiceAtStart = this.settings.voiceId;
+			const keepers: PassageKeeper[] = [engine];
+			// After a voice change mid-run the helper would speak the old voice
+			// under the new voice's key, so from then on its share goes back to
+			// the main engine.
+			if (helper) {
+				const second = helper;
+				keepers.push({
+					generate: (chunk, signal) =>
+						engine.generate(chunk, signal, this.settings.voiceId === voiceAtStart ? second : undefined),
+				});
+			}
 			for (const [n, note] of notes.entries()) {
 				if (controller.signal.aborted) break;
 				const chunks = extractChunks(await this.app.vault.cachedRead(note), this.extractOptions(), platformSegmenters, note.path);
 				if (chunks.length === 0) continue;
 				const which = notes.length > 1 ? ` (note ${n + 1} of ${notes.length})` : "";
-				const result = await pregenerate(engine, chunks, GROUP_CHARS, controller.signal, (progress) => {
+				const result = await pregenerate(keepers, chunks, GROUP_CHARS, controller.signal, (progress) => {
 					run.progress = {
 						done: totals.done + progress.done,
 						total: totals.total + progress.total,
@@ -1715,8 +1729,36 @@ export default class LocalTtsReaderPlugin extends Plugin {
 		} finally {
 			stop.remove();
 			window.setTimeout(() => notice.hide(), 6000);
+			void helper?.dispose();
 			if (this.generation === run) this.generation = null;
 			for (const listener of this.readInfoListeners) listener();
+		}
+	}
+
+	/**
+	 * A second Kokoro worker for "Generate audio", or null when one would not
+	 * help. On a desktop CPU one worker leaves cores idle and two make audio
+	 * about 1.5x faster (measured on an Apple M2: 1.1x real time alone, 1.66x
+	 * together). Not on a phone, whose memory holds one model comfortably, and
+	 * not when Kokoro runs on the GPU, which a second worker would only share.
+	 * It lives for one run: the model is loaded twice only while generating.
+	 */
+	private async startGenerationHelper(): Promise<KokoroEngine | null> {
+		if (Platform.isMobile) return null;
+		await this.kokoro.load();
+		if (!this.kokoro.runtimeInfo()?.startsWith("CPU")) return null;
+		const helper = new KokoroEngine(this.modelStore, { ...this.kokoroOptions(), device: "wasm", gpuEligible: false });
+		helper.onInfo((message) => trace(this.app, this.manifest.dir!, "kokoro", `second worker: ${message}`));
+		try {
+			const wanted = (await helper.listVoices()).find((v) => v.id === this.settings.voiceId);
+			if (wanted) await helper.selectVoice(wanted);
+			await helper.load();
+			return helper;
+		} catch (err) {
+			// Generating on one worker is slower, not broken.
+			trace(this.app, this.manifest.dir!, "second worker unavailable", err);
+			void helper.dispose();
+			return null;
 		}
 	}
 
@@ -1781,12 +1823,15 @@ export default class LocalTtsReaderPlugin extends Plugin {
 	}
 
 	/**
-	 * What kept audio is keyed by besides its text: the voice and the weights
-	 * build. A passage kept for one voice is never played for another, and
-	 * choosing a different build is a request for different audio.
+	 * What kept audio is keyed by besides its text: the model and the voice.
+	 * A passage kept for one voice is never played for another. The weights
+	 * build is deliberately not part of it (ADR 0043): builds of one model
+	 * speak alike, and with it in the key a passage generated on a Mac's GPU
+	 * build would never be found by a phone on the q8 build, nor survive a
+	 * change of build on the same device.
 	 */
 	private audioIdentity(): string {
-		return `kokoro-82m-v1.0|${this.settings.voiceId}|${this.resolvedWeights()}`;
+		return `kokoro-82m-v1.0|${this.settings.voiceId}`;
 	}
 
 	/**
@@ -1967,9 +2012,12 @@ export default class LocalTtsReaderPlugin extends Plugin {
 /**
  * Turn the `auto` weights setting into a concrete choice.
  *
- * The fast build is 60MB larger and needs more memory than a phone's WebView
- * is comfortable with, while a desktop that takes the small build pays for it
- * on every single sentence.
+ * Small (q8) wherever int8 is fast: phones, and ARM desktops such as Apple
+ * Silicon, where q8 synthesised exactly as fast as q4f16 (measured on an M2
+ * with 4 threads: 1.07x real time against 1.1x) and never produced the NaN
+ * passages q4f16 does, each of which costs a second synthesis. On other
+ * desktops the older measurement stands, q8 about 2.5x slower than q4f16 on a
+ * desktop CPU, so they keep Fast.
  */
 function resolveWeights(setting: "auto" | WeightsPreference): WeightsPreference {
 	if (setting !== "auto") return setting;
@@ -1977,7 +2025,17 @@ function resolveWeights(setting: "auto" | WeightsPreference): WeightsPreference 
 	// and the engine falls back to the CPU when it is not there, so choosing
 	// it automatically would mean silently recommending a download nobody
 	// asked for. The settings tab offers it once a GPU is actually detected.
-	return Platform.isMobile ? "small" : "fast";
+	return Platform.isMobile || cpuIsArm() ? "small" : "fast";
+}
+
+/**
+ * Whether this desktop runs on ARM. Obsidian's desktop renderer has Electron's
+ * `process` global on `window`; read it there so nothing is required and a
+ * host without it (mobile) reads as not ARM.
+ */
+function cpuIsArm(): boolean {
+	const proc = (window as unknown as { process?: { arch?: string } }).process;
+	return proc?.arch === "arm64";
 }
 
 /**

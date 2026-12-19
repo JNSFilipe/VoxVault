@@ -329,6 +329,46 @@ console.log("pregenerate: a Stop ends it; someone else's Stop does not");
 	check("a foreign cancel is retried and the run completes", result.done === result.total, JSON.stringify(result));
 }
 
+console.log("pregenerate: two workers share the passages, each made once, and keep them in one cache");
+{
+	const cache = new AudioCache(memoryStore(), () => 100_000_000);
+	const main = fakeEngine();
+	const second = fakeEngine();
+	const cached = new CachedEngine(main.engine, cache, { identity: () => "v", keepReads: () => false });
+	const chunks = chunksOf(NOTE);
+	const units = planUnits(chunks, 200);
+	const viaSecond = { generate: (chunk: SpeechChunk, signal: AbortSignal) => cached.generate(chunk, signal, second.engine) };
+	const seen: number[] = [];
+	const done = await pregenerate([cached, viaSecond], chunks, 200, new AbortController().signal, (p) => seen.push(p.done));
+	await settle();
+	const all = [...main.calls, ...second.calls];
+	check("every passage synthesised exactly once across both", all.length === units.length && new Set(all).size === units.length, `${main.calls.length} + ${second.calls.length} vs ${units.length}`);
+	check("both workers took passages", main.calls.length > 0 && second.calls.length > 0, `${main.calls.length} / ${second.calls.length}`);
+	check("the first two passages went out first", JSON.stringify([main.calls[0], second.calls[0]].sort()) === JSON.stringify([units[0]!.chunk.text, units[1]!.chunk.text].sort()));
+	check("all are kept in the shared cache", (await Promise.all(units.map((u) => cached.hasAudioFor(u.chunk)))).every(Boolean));
+	check("progress counts up to the total", seen[seen.length - 1] === units.length && done.done === units.length, JSON.stringify(seen));
+}
+
+console.log("pregenerate: one worker's failure ends the run with that failure");
+{
+	const cache = new AudioCache(memoryStore(), () => 100_000_000);
+	const main = fakeEngine({ hold: true });
+	const cached = new CachedEngine(main.engine, cache, { identity: () => "v", keepReads: () => true });
+	const broken = {
+		generate: async (): Promise<"kept" | "generated"> => {
+			throw new Error("worker crashed");
+		},
+	};
+	const result = await pregenerate([cached, broken], chunksOf(NOTE), 200, new AbortController().signal, () => undefined).then(
+		() => "resolved",
+		(e: Error) => e.message,
+	);
+	check("rejects with the real error, not the AbortError it caused", result === "worker crashed", result);
+	// The fake holds every synthesis until released and is never released here,
+	// so settling at all means the other worker was aborted, not awaited.
+	check("the other worker stopped without being waited on", main.calls.length <= 1, String(main.calls.length));
+}
+
 console.log("");
 if (failures > 0) {
 	console.log(`${failures} FAILURE(S)`);

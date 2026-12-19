@@ -28,6 +28,7 @@ import {
 } from "../src/engines/onnx/kokoro.ts";
 import type { ModelStore } from "../src/engines/onnx/kokoro.ts";
 import { RUNTIME_FILES } from "../src/engines/onnx/runtime.ts";
+import { splitPassage } from "../src/engines/onnx/splitPassage.ts";
 import type { SpeechChunk, SynthRequest } from "../src/audio/types.ts";
 
 let failures = 0;
@@ -305,9 +306,21 @@ console.log("an adapter with shader-f16 can use the half-precision build");
 		weights: "fast",
 	});
 	check(
-		"fp16 preferred when supported",
-		(await engine.plannedBackend())?.path === "onnx/model_fp16.onnx",
+		"fp32 preferred over fp16 when both are on disk",
+		(await engine.plannedBackend())?.path === GPU,
 		JSON.stringify(await engine.plannedBackend()),
+	);
+	const only16 = new KokoroEngine(fakeStore([...CORE, "onnx/model_fp16.onnx"]), { device: "auto", weights: "fast" });
+	check(
+		"fp16 used when it is the only GPU build",
+		(await only16.plannedBackend())?.path === "onnx/model_fp16.onnx",
+		JSON.stringify(await only16.plannedBackend()),
+	);
+	const chosen16 = new KokoroEngine(fakeStore([...CORE, "onnx/model_fp16.onnx", GPU]), { device: "auto", weights: "fp16" });
+	check(
+		"fp16 first when chosen by name",
+		(await chosen16.plannedBackend())?.path === "onnx/model_fp16.onnx",
+		JSON.stringify(await chosen16.plannedBackend()),
 	);
 }
 
@@ -1229,6 +1242,24 @@ console.log("NRL-102: a failed threaded load is not re-attempted for the rest of
 		else (globalThis as Record<string, unknown>).__ORT_ASSETS__ = savedT.ort;
 		globalThis.fetch = savedT.fetch;
 	}
+}
+
+console.log("a passage too long for the model is split near its middle");
+{
+	const sentences = "One two three four. Five six seven eight. Nine ten eleven twelve. Thirteen fourteen.";
+	const halves = splitPassage(sentences);
+	check(
+		"cut at the sentence end nearest the middle",
+		JSON.stringify(halves) === JSON.stringify(["One two three four. Five six seven eight.", "Nine ten eleven twelve. Thirteen fourteen."]),
+		JSON.stringify(halves),
+	);
+	check("the halves keep every word", halves !== null && `${halves[0]} ${halves[1]}` === sentences);
+	const commas = splitPassage("alpha beta gamma, delta epsilon zeta, eta theta iota");
+	check("a comma when there is no sentence end", commas !== null && commas[0].endsWith(",") && !commas[1].startsWith(" "), JSON.stringify(commas));
+	const words = splitPassage("alpha beta gamma delta");
+	check("a space when there is no punctuation", JSON.stringify(words) === JSON.stringify(["alpha beta", "gamma delta"]), JSON.stringify(words));
+	check("a single word is not cut", splitPassage("Supercalifragilistic") === null);
+	check("a trailing full stop is not a cut", splitPassage("Just one sentence here.")?.[1] !== "");
 }
 
 console.log("");

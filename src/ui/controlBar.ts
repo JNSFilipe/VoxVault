@@ -183,6 +183,16 @@ export class ControlBar {
 		transport.append(this.playWrap, cursorBtn, stopBtn);
 		const sections = this.el.createDiv({ cls: "local-tts-cb-group local-tts-cb-section-group" });
 		sections.append(beginningBtn, paraPrevBtn, previousBtn, this.progressEl, nextBtn, paraNextBtn);
+		// The floating bar is often the only part of the plugin on screen; the
+		// copy inside the panel has no use for a way to open it.
+		if (!this.inline) {
+			const panelBtn = sections.createEl("button", {
+				cls: "local-tts-cb-btn",
+				attr: { "aria-label": "Open the Local TTS panel", type: "button" },
+			});
+			setIcon(panelBtn, "settings");
+			panelBtn.addEventListener("click", () => void this.plugin.openSettingsView());
+		}
 		speed.addClass("local-tts-cb-group");
 		// The drag grip leads the first group.
 		const grip = this.el.querySelector(".local-tts-cb-handle");

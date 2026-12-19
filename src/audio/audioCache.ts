@@ -293,14 +293,23 @@ export class CachedEngine implements SpeechEngine {
 	 * Make sure a passage is kept, synthesising it if it is not. For
 	 * "Generate audio": it keeps whatever it makes, whether reads are kept or
 	 * not, since keeping is the whole point of asking.
+	 *
+	 * `via` synthesises on another engine of the same model and voice (a
+	 * second worker generating in parallel), still through this cache and its
+	 * in-flight table, so a read asking for the same passage shares it.
 	 */
-	async generate(chunk: SpeechChunk, signal: AbortSignal): Promise<"kept" | "generated"> {
+	async generate(chunk: SpeechChunk, signal: AbortSignal, via: SpeechEngine = this.inner): Promise<"kept" | "generated"> {
 		if (await this.hasAudioFor(chunk)) return "kept";
-		await this.resolve(chunk, signal, true);
+		await this.resolve(chunk, signal, true, via);
 		return "generated";
 	}
 
-	private async resolve(chunk: SpeechChunk, signal: AbortSignal, keep: boolean): Promise<SynthResult> {
+	private async resolve(
+		chunk: SpeechChunk,
+		signal: AbortSignal,
+		keep: boolean,
+		via: SpeechEngine = this.inner,
+	): Promise<SynthResult> {
 		const key = audioKey(this.options.identity(), chunk.text);
 		for (;;) {
 			if (signal.aborted) throw aborted();
@@ -321,7 +330,7 @@ export class CachedEngine implements SpeechEngine {
 				}
 			}
 
-			const work = this.inner.synthesize({ chunk }, signal).then((result) => {
+			const work = via.synthesize({ chunk }, signal).then((result) => {
 				// Not awaited: playback should not wait on the disk. The cache
 				// answers from memory until the write lands.
 				if (keep) void this.cache.put(key, result.audio).catch((err: unknown) => this.options.onWriteError?.(err));

@@ -84,7 +84,7 @@ Breaking a product promise is a BLOCK.
 1. **No note text in any log, ever.** `trace()` takes counts, IDs and durations.
    Never interpolate chunk, selection or spoken text, including in errors.
 2. **Kept audio holds audio only.** Files in the audio cache are named by a hash
-   of voice, model and text. Never write note text, note paths or a chunk's
+   of model, voice and text. Never write note text, note paths or a chunk's
    position into the cache folder, its file names or a trace about it.
 3. **No telemetry.** No analytics, beacons, crash reporting or anonymous usage.
 
@@ -120,7 +120,7 @@ Breaking a product promise is a BLOCK.
     Settings of removed engines ride along as unknown keys.
 
 **Kept audio is found by its passage text, and highlighted from now.** Keys hash
-voice, weights and spoken text; word timings and offsets are rebuilt from the
+model, voice and spoken text, not the weights build (ADR 0043); word timings and offsets are rebuilt from the
 chunk being read (`timedResult`), never stored. Passages are planned from the
 note's first sentence (`planUnits`), and "Generate audio" and the player must
 plan with the same `GROUP_CHARS`, or generated audio is never found. ADR 0042.

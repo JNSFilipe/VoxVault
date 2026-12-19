@@ -211,22 +211,26 @@ one that backtracks heavily can freeze Obsidian on a long note.
 There are three main weight builds, and the trade-off is not a straight
 size-for-quality one:
 
-- **GPU (fp32)** - ~326 MB. Highest quality, roughly ten times faster than playback on a
-  discrete GPU. Requires WebGPU.
+- **GPU (fp32)** - ~326 MB. Highest quality. On an Apple M2 it made audio at 1.55x real time
+  with no silent passages, and kept that speed with Obsidian in the background, where the CPU
+  slowed to about 0.15x. The best choice on a desktop with WebGPU; the panel marks it when a
+  GPU is found. (The smaller fp16 GPU build was faster but turned about 1 passage in 8 to
+  silence on the M2.)
 - **Fast (q4f16)** - ~155 MB. Moderate quality, about real-time synthesis on a desktop CPU.
-  The desktop default, and the best balance.
-- **Small (q8)** - ~92 MB. Lower quality and noticeably slower synthesis, meant for phones and
-  bandwidth-constrained devices.
+  The automatic choice on Intel and AMD desktops. Some passages come out as silence (NaN) on
+  the CPU; the plugin then makes them again with Small, which costs that passage twice the time.
+- **Small (q8)** - ~92 MB. The automatic choice on phones and on Apple Silicon and other ARM
+  desktops.
 
-The smallest file is not the fastest one. On a four-thread desktop CPU, the int8 build
-synthesises about 2.5x slower than real time while q4f16 runs at roughly 1x, which is the
-difference between a pause after every sentence and continuous speech. So the small build is
-offered for phones, where download size and the memory ceiling matter more than throughput.
+Which CPU build is faster depends on the CPU. On an Apple M2 with four threads, q8 ran as fast
+as q4f16 (1.07x against 1.1x real time) and produced no silent passage in those runs. An earlier
+measurement on a four-thread desktop CPU (model not recorded) had q8 about 2.5x slower than
+q4f16, so Intel and AMD desktops keep Fast. On Android q8 has not been measured against q4f16.
 
-On Android, weigh that more heavily still. The Android WebView never gets extra cores at all
-(see [Android](#android)), so the small build's throughput disadvantage compounds rather than
-being absorbed. If you have the bandwidth, the fast (q4f16) build is the better choice on a
-phone; pick the small build when the download size is what actually stops you.
+On a desktop CPU, **Generate audio** runs two copies of the model side by side, which made
+audio about 1.5x faster on the M2 (1.66x real time against 1.1x). The second copy is loaded
+only while generating. On a Mac, keep Obsidian in front while generating on the CPU: in the
+background it ran about 7x slower.
 
 Whether desktop reliably gets those extra cores is itself not something to assume. On one
 real desktop install exercised directly (Obsidian 1.13.7, Flatpak, Linux), the 4-thread WASM
@@ -294,6 +298,17 @@ Full notices and license texts are in `THIRD_PARTY_NOTICES.md`, and are also app
   (Obsidian 1.12.3+) instead of being held in memory; audio keys no longer need `crypto.subtle`
 - A read that resumes inside a kept passage plays it from the resumed sentence, with no wait
 - A read whose first passage is kept no longer waits for the model to load
+- Generate audio runs two copies of the model at once on a desktop CPU, about 1.5x faster on an
+  Apple M2
+- Small (q8) is the automatic build on Apple Silicon and other ARM desktops, as fast as Fast
+  there and free of its silent passages
+- On the GPU, fp32 is now preferred over fp16, which produced silent passages on an Apple M2;
+  the panel marks fp32 as best when a GPU is found
+- A passage too long for the model (a number is read out in words, so a passage of ordinary
+  length can be over) is split in two and joined, instead of failing Generate audio with
+  "invalid expand shape"
+- Kept audio no longer depends on the weights build: audio made on one device or build plays on
+  any other with the same voice. Audio kept before this change is made again once
 
 ### 0.3.0
 

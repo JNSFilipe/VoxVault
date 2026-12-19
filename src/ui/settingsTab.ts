@@ -775,6 +775,14 @@ export class SettingsPanel {
 			const row = item(key, build.label, `${build.sizeMb} MB · ${BUILD_NOTES[key]}`);
 			row.el.setAttribute("title", build.description);
 			if (key === recommended) row.titleEl.createSpan({ cls: "local-tts-badge", text: "Recommended" });
+			// Not the automatic choice, since it is a large download, but the one
+			// to get on a desktop with a working GPU (ADR 0043).
+			if (key === "gpu" && !Platform.isMobile) {
+				void probeGpu().then((report) => {
+					if (report.usable && row.el.isConnected)
+						row.titleEl.createSpan({ cls: "local-tts-badge", text: "Best for this GPU" });
+				});
+			}
 			if (loaded && build.dtype === loaded) row.titleEl.createSpan({ cls: "local-tts-badge is-accent", text: "Loaded" });
 			void getInstalledSizeMb(this.app.vault.adapter, this.plugin.kokoroModelPath(), key).then((installedMb) => {
 				if (!row.el.isConnected) return;
@@ -889,10 +897,10 @@ export class SettingsPanel {
 
 /** One line per build for the narrow panel; the full description is the item's tooltip. */
 const BUILD_NOTES: Record<WeightsKey, string> = {
-	gpu: "best quality, fastest on a good GPU",
-	fp16: "near-best quality on a GPU",
-	fast: "good quality, about real time on a CPU",
-	small: "smallest, slower, for phones",
+	gpu: "best on a GPU: fast, no silent passages",
+	fp16: "smaller GPU build; some passages made twice",
+	fast: "about real time on a CPU; some passages made twice",
+	small: "smallest; best CPU build on Apple Silicon and phones",
 	q4: "CPU, larger than Fast with no known advantage",
 	uint8: "CPU, 8-bit integer weights",
 };

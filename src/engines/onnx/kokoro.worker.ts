@@ -15,6 +15,7 @@
 import "./browser-environment";
 import { env } from "@huggingface/transformers";
 import { KokoroTTS } from "kokoro-js";
+import { splitPassage } from "./splitPassage";
 
 export interface ModelFile {
 	/** Path relative to the model directory, e.g. `onnx/model_quantized.onnx`. */
@@ -274,6 +275,7 @@ async function initInner(msg: InitMessage): Promise<void> {
 				dtype: msg.dtype as "q8",
 				device: attempt.device,
 			});
+			guardInputLength(tts);
 			post({
 				type: "info",
 				message: `loaded on ${attempt.device} with ${attempt.threads} thread(s) in ${Date.now() - started}ms`,
@@ -355,6 +357,76 @@ function errText(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
 }
 
+/** Halvings allowed for one passage: 16 pieces, far more than any passage needs. */
+const MAX_SPLIT_DEPTH = 4;
+
+/**
+ * Token sequences this long are refused before the model runs. The encoder
+ * takes 512. kokoro-js's truncation does not hold an input to that: it cuts
+ * the phonemes and then adds two boundary tokens, so an over-long passage
+ * arrives as 514 ids (measured). Two below 512 leaves the boundary untested.
+ */
+const MAX_INPUT_IDS = 510;
+
+class PassageTooLong extends Error {
+	constructor(readonly tokens: number) {
+		super(`passage is ${tokens} tokens, over the model's limit`);
+		this.name = "PassageTooLong";
+	}
+}
+
+/**
+ * Refuse an over-long passage before the model sees it. Once the encoder has
+ * rejected an input ("invalid expand shape" at `/encoder/bert/Expand`), the
+ * session fails every later run until the worker is recycled: measured, the
+ * halves of a refused passage, down to 8 characters, all failed the same way.
+ * So the length is checked on the token ids, between kokoro-js's tokenizer
+ * and its model call, rather than learned from the error.
+ */
+function guardInputLength(model: KokoroTTS): void {
+	const run = model.generate_from_ids.bind(model);
+	model.generate_from_ids = (ids, options) => {
+		const tokens = ids.dims.at(-1) ?? 0;
+		if (tokens >= MAX_INPUT_IDS) return Promise.reject(new PassageTooLong(tokens));
+		return run(ids, options);
+	};
+}
+
+/**
+ * Speech for `text`, cut in two and joined when it is too long for Kokoro
+ * (`guardInputLength`, `splitPassage`). Only that refusal splits; any other
+ * error is the session's or the input's and is thrown as before.
+ */
+async function generateFitting(text: string, voice: string, depth: number): Promise<Float32Array> {
+	if (!tts) throw new Error("Kokoro model is not loaded");
+	try {
+		const result = await tts.generate(text, {
+			voice: voice as NonNullable<Parameters<KokoroTTS["generate"]>[1]>["voice"],
+			// Natural speed: the player applies the playback rate, so the audio
+			// stays valid across a speed change and can be cached.
+			speed: 1,
+		});
+		sampleRate = result.sampling_rate ?? sampleRate;
+		return result.audio;
+	} catch (err) {
+		const halves = depth < MAX_SPLIT_DEPTH && err instanceof PassageTooLong ? splitPassage(text) : null;
+		if (!halves) throw err;
+		// Lengths only (non-negotiable 1).
+		post({
+			type: "info",
+			message:
+				`passage of ${text.length} characters is ${(err as PassageTooLong).tokens} tokens, too long for the model; ` +
+				`split into ${halves[0].length} + ${halves[1].length} characters`,
+		});
+		const first = await generateFitting(halves[0], voice, depth + 1);
+		const second = await generateFitting(halves[1], voice, depth + 1);
+		const joined = new Float32Array(first.length + second.length);
+		joined.set(first);
+		joined.set(second, first.length);
+		return joined;
+	}
+}
+
 async function speak(msg: SpeakMessage, generation: number): Promise<void> {
 	if (!tts) throw new Error("Kokoro model is not loaded");
 
@@ -363,20 +435,12 @@ async function speak(msg: SpeakMessage, generation: number): Promise<void> {
 	// before it ever reaches the ONNX model. That module has its own async
 	// init we do not control; if it never settles, nothing here throws, so a
 	// stall shows up as this stage staying current with no error ever posted.
-	const result = await tts.generate(msg.text, {
-		voice: msg.voice as NonNullable<Parameters<KokoroTTS["generate"]>[1]>["voice"],
-		// Natural speed: the player applies the playback rate, so the audio
-		// stays valid across a speed change and can be cached.
-		speed: 1,
-	});
+	const pcm = await generateFitting(msg.text, msg.voice, 0);
 	lastStep = `generated speech (id ${msg.id})`;
 	// Playback moved on while this was running: the audio is for a sentence
 	// nobody is waiting for, and the main thread has already rejected its
 	// promise, so posting it would only be noise.
 	if (generation !== currentGeneration) return;
-
-	const pcm = result.audio;
-	sampleRate = result.sampling_rate ?? sampleRate;
 
 	// Copy so the buffer can be transferred rather than structured-cloned.
 	const copy = new Float32Array(pcm);

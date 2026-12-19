@@ -79,15 +79,13 @@ export interface WeightsVariant {
 /**
  * The two weight files worth downloading, and why.
  *
- * Quantisation is not a straight size-for-quality trade here. The int8 build
- * is the smallest, but onnxruntime's WASM backend runs it through dynamic
- * quantisation ops that are far slower than the 4-bit-with-fp16 build:
- * measured on a desktop CPU with four threads, int8 synthesises at about 2.5x
- * slower than real time while q4f16 runs at roughly 1x, which is the
- * difference between a pause after every sentence and continuous speech. So
- * the smaller file is kept for phones, where the download and the memory
- * ceiling matter more than throughput, and the faster one is the desktop
- * default.
+ * Quantisation is not a straight size-for-quality trade here, and the trade
+ * depends on the CPU. onnxruntime's WASM backend runs the int8 build through
+ * dynamic quantisation ops: on a desktop CPU with four threads that measured
+ * about 2.5x slower than real time against roughly 1x for q4f16, but on an
+ * Apple M2, whose int8 dot products are fast, q8 matched q4f16 (1.07x against
+ * 1.1x) and never produced q4f16's NaN passages. So q8 is the default on
+ * phones and ARM desktops and q4f16 elsewhere (`resolveWeights`).
  */
 /** The builds a user can pick, in the order the settings table lists them. */
 export const WEIGHTS_KEYS = ["gpu", "fp16", "fast", "small", "q4", "uint8"] as const;
@@ -103,7 +101,7 @@ export const KOKORO_WEIGHTS: Record<WeightsKey, WeightsVariant> = {
 		sizeMb: 326,
 		label: "GPU full precision (fp32)",
 		description:
-			"Highest quality, roughly ten times faster than playback on a discrete GPU. Requires WebGPU support and a compatible graphics card.",
+			"Highest quality and the most reliable GPU build: 1.55x real time on an Apple M2, with no silent passages, and unaffected when Obsidian is in the background. Requires WebGPU.",
 	},
 	fp16: {
 		path: "onnx/model_fp16.onnx",
@@ -111,21 +109,23 @@ export const KOKORO_WEIGHTS: Record<WeightsKey, WeightsVariant> = {
 		sizeMb: 163,
 		label: "GPU half precision (fp16)",
 		description:
-			"Close to fp32 quality at half the size. Needs a GPU that supports half-precision shaders.",
+			"Half the size of fp32 and faster when it works (about 2x real time on an Apple M2), but about 1 passage in 8 came out as silence there and was remade on the CPU. Needs half-precision shader support.",
 	},
 	fast: {
 		path: "onnx/model_q4f16.onnx",
 		dtype: "q4f16",
 		sizeMb: 155,
 		label: "CPU Fast (q4f16)",
-		description: "Moderate quality, about real-time synthesis on a desktop CPU. Best balance of quality and speed.",
+		description:
+			"Moderate quality, about real-time synthesis on a desktop CPU. Some passages come out as silence on the CPU and are made again with Small, which then costs twice the time.",
 	},
 	small: {
 		path: "onnx/model_quantized.onnx",
 		dtype: "q8",
 		sizeMb: 92,
 		label: "CPU Small (q8)",
-		description: "Lower quality, smaller download. Noticeably slower synthesis, meant for phones and bandwidth-constrained devices.",
+		description:
+			"Smallest download. As fast as Fast on Apple Silicon and phones, with no silent passages; slower than Fast on other desktop CPUs.",
 	},
 	q4: {
 		path: "onnx/model_q4.onnx",
@@ -249,12 +249,15 @@ function weightsOrder(device: "wasm" | "webgpu", preference: WeightsPreference, 
 			KOKORO_WEIGHTS.small.path,
 		]),
 	];
-	const first: string[] =
-		device === "webgpu"
-			? f16
-				? [KOKORO_WEIGHTS.fp16.path, KOKORO_WEIGHTS.gpu.path]
-				: [KOKORO_WEIGHTS.gpu.path]
-			: cpuFirst;
+	// On the GPU fp32 goes first unless fp16 was chosen by name. On an Apple
+	// M2 fp16 turned 3 of 24 real passages to NaN (each then remade on the
+	// CPU) while fp32 made all 24 cleanly at 1.55x real time (ADR 0043).
+	const gpuFirst = f16
+		? preference === "fp16"
+			? [KOKORO_WEIGHTS.fp16.path, KOKORO_WEIGHTS.gpu.path]
+			: [KOKORO_WEIGHTS.gpu.path, KOKORO_WEIGHTS.fp16.path]
+		: [KOKORO_WEIGHTS.gpu.path];
+	const first: string[] = device === "webgpu" ? gpuFirst : cpuFirst;
 
 	if (device === "webgpu") {
 		// Only GPU-loadable builds, so a missing one means "use the CPU"
