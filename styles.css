@@ -41,6 +41,31 @@
 	transition: background-color 90ms linear;
 }
 
+/*
+ * Reading view (ADR 0044). The marks there are CSS Custom Highlights, and
+ * ::highlight() takes only colour, background and text decoration: no
+ * border, padding or shadow. So the sentence is an underline rather than the
+ * editor's bottom border, in the same colour. A WebView without the API drops
+ * these rules and nothing else.
+ */
+
+::highlight(local-tts-reader-sentence) {
+	text-decoration: underline 2px var(--local-tts-reader-sentence-highlight, var(--text-highlight-bg, var(--highlight-background-yellow, rgba(255, 208, 0, 0.4))));
+	text-underline-offset: 3px;
+}
+
+::highlight(local-tts-reader-word) {
+	background-color: var(--local-tts-reader-word-highlight, var(--text-highlight-bg, var(--highlight-background-yellow, rgba(255, 208, 0, 0.4))));
+	color: var(--text-normal);
+}
+
+/* A spoken image caption has no text on the page; the image is outlined instead. */
+.local-tts-reader-embed {
+	outline: 2px solid var(--local-tts-reader-sentence-highlight, var(--text-highlight-bg, var(--highlight-background-yellow, rgba(255, 208, 0, 0.4))));
+	outline-offset: 2px;
+	border-radius: 2px;
+}
+
 /* Floating playback control bar. */
 
 .local-tts-control-bar {

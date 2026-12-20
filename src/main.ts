@@ -71,6 +71,7 @@ import { withLoadingNotice } from "./ui/loadingNotice";
 import { reportError, trace } from "./diagnostics";
 import { LocalTtsSettingTab, SettingsView, SETTINGS_VIEW_TYPE } from "./ui/settingsView";
 import { ControlBar } from "./ui/controlBar";
+import { ReadingHighlighter, type ReadingContext } from "./ui/readingHighlight";
 import { DownloadManager } from "./ui/downloads";
 
 /**
@@ -100,6 +101,11 @@ export default class LocalTtsReaderPlugin extends Plugin {
 	private player!: Player;
 	private modelStore!: VaultModelStore;
 	private activeEditor: EditorView | null = null;
+	/** The note view `activeEditor` belongs to, for highlighting it in Reading view (ADR 0044). */
+	private highlightView: MarkdownView | null = null;
+	private readonly reading = new ReadingHighlighter((path) => this.onReadingSectionRendered(path));
+	/** The mode `highlightView` was last drawn in, so a mode toggle mid-read can move the marks. */
+	private highlightMode: "source" | "preview" | null = null;
 	/**
 	 * The current read's cancellation scope (NRL-48).
 	 *
@@ -290,6 +296,10 @@ export default class LocalTtsReaderPlugin extends Plugin {
 		this.registerEvent(
 			this.app.workspace.on("active-leaf-change", (leaf) => this.handleActiveLeafChange(leaf)),
 		);
+		// Reading view: which lines each rendered section covers, and a mode
+		// toggle moving the marks between the editor and the rendered note.
+		this.registerMarkdownPostProcessor(this.reading.postProcessor);
+		this.registerEvent(this.app.workspace.on("layout-change", () => this.handleModeChange()));
 
 		// Sentence-level highlighting. Ranges come from the chunk's source
 		// offsets, never from searching the editor (non-negotiable 8).
@@ -301,6 +311,13 @@ export default class LocalTtsReaderPlugin extends Plugin {
 			// The view can be closed mid-playback; a missing editor just means
 			// there is nothing left to highlight.
 			if (!this.activeEditor) return;
+			const view = this.readingView();
+			const context = view ? this.readingContext() : null;
+			if (view && context && payload && this.highlightLayers().word) {
+				this.reading.drawWord(view, context, { sourceStart: payload.timing.sourceStart, rev: payload.rev });
+			} else {
+				this.reading.clearWord();
+			}
 			if (!payload || !this.highlightLayers().word) {
 				clearWordHighlight(this.activeEditor);
 				return;
@@ -682,7 +699,7 @@ export default class LocalTtsReaderPlugin extends Plugin {
 		return { editor, filePath: view.file?.path ?? "" };
 	}
 
-	private currentEditor(): { editor: EditorView; source: string; filePath: string } | null {
+	private currentEditor(): { editor: EditorView; view: MarkdownView; source: string; filePath: string } | null {
 		// The settings pane (or any other non-note view) can be the active leaf
 		// while a note is still the one in front; fall back to the most recent
 		// note so the pane's own buttons act on it.
@@ -698,7 +715,7 @@ export default class LocalTtsReaderPlugin extends Plugin {
 		if (!editor) return null;
 
 		const filePath = view.file?.path ?? "";
-		return { editor, source: view.editor.getValue(), filePath };
+		return { editor, view, source: view.editor.getValue(), filePath };
 	}
 
 	/** What the read in progress is made of, for the settings pane's Status bubble. */
@@ -1080,10 +1097,11 @@ export default class LocalTtsReaderPlugin extends Plugin {
 		this.readScope?.abort();
 		const scope = (this.readScope = new AbortController());
 
-		this.retargetHighlightEditor(current.editor);
+		this.retargetHighlightEditor(current.editor, current.view);
 		registerHighlighting(current.editor);
 		registerScrollSuppression(current.editor);
 		resetScrollSuppression(current.editor);
+		this.prepareReadingView(current.view, current.filePath, true);
 		this.beginEditTracking(current.editor, true);
 
 		const chunks = extractChunks(
@@ -1241,10 +1259,11 @@ export default class LocalTtsReaderPlugin extends Plugin {
 		const port: SelectionReadPort = {
 			abort: () => this.readScope?.abort(),
 			retarget: () => {
-				this.retargetHighlightEditor(current.editor);
+				this.retargetHighlightEditor(current.editor, current.view);
 				registerHighlighting(current.editor);
 				registerScrollSuppression(current.editor);
 				resetScrollSuppression(current.editor);
+				this.prepareReadingView(current.view, current.filePath, true);
 				// A selection read follows edits for highlighting only: re-reading
 				// the whole note would read past the selection.
 				this.beginEditTracking(current.editor, false);
@@ -1270,10 +1289,11 @@ export default class LocalTtsReaderPlugin extends Plugin {
 		this.readScope?.abort();
 		const scope = (this.readScope = new AbortController());
 
-		this.retargetHighlightEditor(current.editor);
+		this.retargetHighlightEditor(current.editor, current.view);
 		registerHighlighting(current.editor);
 		registerScrollSuppression(current.editor);
 		resetScrollSuppression(current.editor);
+		this.prepareReadingView(current.view, current.filePath, true);
 		this.beginEditTracking(current.editor, true);
 
 		const chunks = extractChunks(
@@ -1443,16 +1463,97 @@ export default class LocalTtsReaderPlugin extends Plugin {
 	 * session"), so the only thing that knows which view was drawn into is this
 	 * field, and it has to be drained before it is overwritten.
 	 */
-	private retargetHighlightEditor(editor: EditorView): void {
+	private retargetHighlightEditor(editor: EditorView, view: MarkdownView): void {
 		if (this.activeEditor && this.activeEditor !== editor) {
 			clearHighlights(this.activeEditor);
 		}
 		this.activeEditor = editor;
+		this.highlightView = view;
+		this.highlightMode = view.getMode();
 	}
 
 	/** Both layers. Used when a reading ends, not when a word advances. */
 	private clearBothHighlights(): void {
 		if (this.activeEditor) clearHighlights(this.activeEditor);
+		this.reading.clear();
+	}
+
+	/** The view to highlight in Reading view, when the read's note is shown that way. */
+	private readingView(): MarkdownView | null {
+		const view = this.highlightView;
+		return view && view.getMode() === "preview" ? view : null;
+	}
+
+	/** The read and the note as they are now, for Reading view. */
+	private readingContext(): ReadingContext | null {
+		const view = this.highlightView;
+		const path = this.player.getFilePath();
+		if (!view || !path || view.file?.path !== path) return null;
+		return {
+			path,
+			source: view.data,
+			chunks: this.player.getChunks(),
+			mapOffset: (rev, offset) => this.mapOffset(rev, offset),
+		};
+	}
+
+	/**
+	 * Ready a note's Reading view for highlighting. A view rendered before the
+	 * plugin loaded never passed through the post-processor, so its sections'
+	 * lines are unknown until it renders again.
+	 */
+	private prepareReadingView(view: MarkdownView, path: string, readStarting: boolean): void {
+		if (view.getMode() !== "preview" || !ReadingHighlighter.supported()) return;
+		this.reading.registerScrollSuppression(view);
+		if (readStarting) this.reading.resetScrollSuppression(view);
+		if (path && !this.reading.hasSections(path)) view.previewMode.rerender(true);
+	}
+
+	/** A section of a note was rendered: if it is the one being read, draw what it was waiting for. */
+	private onReadingSectionRendered(path: string): void {
+		if (!this.reading.waiting || path !== this.player.getFilePath()) return;
+		if (this.readingRedraw !== null) return;
+		// Sections arrive in bursts; one redraw after the burst.
+		this.readingRedraw = window.requestAnimationFrame(() => {
+			this.readingRedraw = null;
+			const chunk = this.player.getChunk(this.player.getIndex());
+			if (chunk && this.isReadInFlight()) this.drawReadingSentence(chunk, true);
+		});
+	}
+
+	private readingRedraw: number | null = null;
+
+	private isReadInFlight(): boolean {
+		const state = this.player.getState();
+		return state === "preparing" || state === "playing" || state === "paused";
+	}
+
+	/** The sentence layer (and the follow scroll) in Reading view; nothing when the note is in the editor. */
+	private drawReadingSentence(chunk: SpeechChunk | null, scroll: boolean): void {
+		const view = this.readingView();
+		const context = view ? this.readingContext() : null;
+		if (!view || !context) {
+			this.reading.clearSentence();
+			return;
+		}
+		const layers = this.highlightLayers();
+		this.reading.drawSentence(view, context, chunk, layers.sentence, scroll && (layers.sentence || layers.word));
+	}
+
+	/**
+	 * `layout-change` fires for many things; act only when the read's note
+	 * switched between Reading view and the editor. The marks move to the
+	 * mode now shown, and the sentence comes back into view there.
+	 */
+	private handleModeChange(): void {
+		const view = this.highlightView;
+		if (!view || !this.isReadInFlight()) return;
+		const mode = view.getMode();
+		if (mode === this.highlightMode) return;
+		this.highlightMode = mode;
+		if (mode === "preview") this.prepareReadingView(view, this.player.getFilePath(), false);
+		else this.reading.clear();
+		this.renderChunkHighlight(this.player.getChunk(this.player.getIndex()) ?? null);
 	}
 
 	/**
@@ -1465,6 +1566,7 @@ export default class LocalTtsReaderPlugin extends Plugin {
 	private suspendHighlightEditor(): void {
 		this.clearBothHighlights();
 		this.activeEditor = null;
+		this.highlightView = null;
 	}
 
 	/**
@@ -1525,6 +1627,10 @@ export default class LocalTtsReaderPlugin extends Plugin {
 				isScrollSuppressed(this.activeEditor),
 			),
 		);
+		// Reading view, when the note is shown that way: the same new sentence
+		// retires the previous sentence's word mark there too.
+		this.reading.clearWord();
+		this.drawReadingSentence(chunk, true);
 	}
 
 	/**
@@ -1569,8 +1675,9 @@ export default class LocalTtsReaderPlugin extends Plugin {
 		if (shouldHighlightLeaf(activeFilePath, this.player.getFilePath(), inFlight)) {
 			const current = this.currentEditor();
 			if (!current) return; // defensive; a MarkdownView match implies currentEditor() succeeds
-			this.retargetHighlightEditor(current.editor);
+			this.retargetHighlightEditor(current.editor, current.view);
 			registerHighlighting(current.editor);
+			this.prepareReadingView(current.view, activeFilePath ?? "", false);
 			this.renderChunkHighlight(this.player.getChunk(this.player.getIndex()) ?? null);
 			return;
 		}
@@ -1603,6 +1710,8 @@ export default class LocalTtsReaderPlugin extends Plugin {
 			const range = this.mapRange(chunk.rev, chunk.sourceStart, chunk.sourceEnd);
 			if (range) applySentenceHighlight(this.activeEditor, range);
 		}
+		if (!layers.word) this.reading.clearWord();
+		this.drawReadingSentence(chunk ?? null, false);
 	}
 
 	// --- Generating audio ahead of a read ----------------------------------

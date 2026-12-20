@@ -35,7 +35,7 @@ lint, build and tests on pushes and PRs. The release workflow gates tagged commi
 without lint.
 
 ```bash
-npm test          # 19 suites: extract, words, player, paths, kokoro, settings, positionThrottle, highlightColour, highlight, release, readSelection, modelStore, adrNumbers, vaultPersistence, loadingNotice, suiteRegistry, docCitations, paragraphs, audioCache
+npm test          # 20 suites: extract, words, player, paths, kokoro, settings, positionThrottle, highlightColour, highlight, release, readSelection, modelStore, adrNumbers, vaultPersistence, loadingNotice, suiteRegistry, docCitations, paragraphs, audioCache, readingAlign
 npm run typecheck # tsc --noEmit --skipLibCheck
 npm run lint      # eslint src; errors fail CI, warnings are tolerated
 npm run build     # typecheck + esbuild production; worker and ONNX runtime inlined into main.js
@@ -112,6 +112,8 @@ Breaking a product promise is a BLOCK.
 8. **Source offsets drive highlighting.** `SpeechChunk.sourceIndex[i]` maps
    spoken characters to raw markdown offsets. Never search the editor for spoken
    strings. Keep stripping and index mapping in lockstep, including dropped spans.
+   The one exception is Reading view (ADR 0044): the section comes from the source
+   line, and only inside it are words matched, in order (`alignWords`).
 9. **Apply playback rate exactly once.** Kokoro renders at natural speed and the
    player applies the rate. `SynthRequest` carries no rate, which is also what
    keeps kept audio valid at every speed.

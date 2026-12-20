@@ -61,6 +61,7 @@ Player ──────────────► plans passages (planUnits),
       │
       ├─► emits "chunk" ───────► main.ts ──► highlight.ts ──► sentence decoration + viewport scroll
       └─► emits "word" ────────► main.ts ──► highlight.ts ──► word decoration, over it
+                                          └─► readingHighlight.ts ──► the same two layers in Reading view (ADR 0044)
 ```
 
 ---
@@ -106,6 +107,8 @@ src/
     ├── controlBarCss.ts        the names controlBar.ts and styles.css must agree on, pure
     ├── highlight.ts             two CodeMirror StateFields (sentence, word) + highlightPlan (ADR 0020) + viewport scroll on the chunk event (ADR 0022) + shouldHighlightLeaf gating both on active-leaf-change (NRL-89)
     ├── highlightColour.ts      highlight colour setting -> CSS variable, pure (ADR 0005)
+    ├── readingAlign.ts         Reading view: offset to line, spoken-to-rendered word alignment, pure (ADR 0044)
+    ├── readingHighlight.ts     Reading view: section registry (post-processor), CSS Custom Highlights, follow scroll
     ├── loadingNotice.ts        dismissal policy for the "Loading X..." Notice, obsidian-free (NRL-65)
     ├── modelStore.ts           model/voice downloads, vault file IO; no runtime path (ADR 0028)
     └── paths.ts                vault path resolution

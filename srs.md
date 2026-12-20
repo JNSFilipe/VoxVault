@@ -155,7 +155,7 @@ See ADR 0028 (0028-bundle-executable-runtime.md), which supersedes ADR 0024 (ort
 
 Quality gates run before any release:
 - `npm run typecheck` (TypeScript must compile).
-- `npm test` (all 19 test suites must pass).
+- `npm test` (all 20 test suites must pass).
 - `npm run build` (production esbuild must succeed).
 
 `.github/workflows/release.yml` enforces these gates on tagged commits, and `.github/workflows/ci.yml` enforces them on every push and pull request. Only tagged commits that pass all gates are released to GitHub.
@@ -715,6 +715,12 @@ Amended by ADR 0030 (NRL-90):
 - A playback restart returns the editor to normal follow behaviour, including clearing any arm left behind by a zero-movement dispatch. That second half was a defect, reproduced in bare Node against the real module and fixed in this amendment.
 - Evidence and limits. The suppression state machine, the listener body, the arming site and the reset are covered in bare Node (`tests/highlight.test.ts` block 19). What is **not** covered there: the real browser's `scroll` event timing relative to CodeMirror's animation-frame measure pass, and whether `scrollDOM` is the element Obsidian actually scrolls - no real `EditorView` is ever instantiated in that suite. `main.ts` imports `obsidian` and has no bare-Node runtime, so the three register/reset call sites and the suppression read are unexercised by `npm test`.
 - Observed in a real Obsidian on Android (first time for this feature). A real touch drag latched suppression and the viewport stopped tracking the read for the rest of that read, while the two highlight layers kept advancing; a stop and a fresh read restored normal follow. The named residual's bound was measured and came out favourable: one real gesture emits **33 to 54** native `scroll` events, so swallowing one has no user-visible consequence under a gesture - the exposure is to a single-event scroll source only. `docs/adr/0030`'s on-device section carries the per-chunk numbers and the before/after pair. **Desktop is unobserved**: CDP port 9222 is unreachable in this environment, so every figure is Android-only.
+
+Amended by ADR 0044:
+
+- The sentence and word layers are drawn in Reading view too, as CSS Custom Highlights over the rendered text. The section is found from the word's source line (`getSectionInfo`); inside it, words are matched in order (`alignWords`), which is the one place text is compared. A spoken word with no rendered match gets no mark; a spoken image caption outlines the image.
+- Reading view follows the read and stops following after a manual scroll, as the editor does.
+- Where the Custom Highlight API is missing (Android WebView before Chrome 105), Reading view shows no highlight.
 
 ---
 

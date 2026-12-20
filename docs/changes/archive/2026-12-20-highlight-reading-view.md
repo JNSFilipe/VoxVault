@@ -1,6 +1,6 @@
 # Highlight the spoken sentence and word in Reading view
 
-Status: planned
+Status: complete
 Work ID: voxvault-reading-view-highlight
 Origin: plan-led
 
@@ -106,29 +106,29 @@ Decisions:
 
 ## Tasks
 
-- [ ] ADR 0044 (Reading view highlighting, the bounded exception to non-negotiable 8, Custom
+- [x] ADR 0044 (Reading view highlighting, the bounded exception to non-negotiable 8, Custom
       Highlight API, captions), amend R-S03 in `srs.md`, and update non-negotiable 8's wording in
       `AGENTS.md` to name the exception. - check: `adrNumbers` and `docCitations` suites pass.
-- [ ] `src/ui/readingAlign.ts` with a new `readingAlign` suite (registry, gate line, `srs.md`
+- [x] `src/ui/readingAlign.ts` with a new `readingAlign` suite (registry, gate line, `srs.md`
       release bullet: 20 suites): exact match, a repeated word stays in its own position, an extra
       rendered word (footnote number) is skipped, a missing rendered word (caption) maps to
       nothing, NFKD and punctuation, offset to line. - check: `npm test`; the suite fails if the
       LCS is replaced by first-occurrence search (repeated-word case).
-- [ ] `src/ui/readingHighlight.ts` and the post-processor registry; sentence and word layers drawn
+- [x] `src/ui/readingHighlight.ts` and the post-processor registry; sentence and word layers drawn
       with `CSS.highlights`; CSS in `styles.css` for `::highlight(local-tts-reader-sentence)` and
       `::highlight(local-tts-reader-word)`. - check: typecheck, lint 0 errors, build.
-- [ ] Wire into `main.ts` (`chunk`, `word`, state idle/finished clear, `layout-change`, read start
+- [x] Wire into `main.ts` (`chunk`, `word`, state idle/finished clear, `layout-change`, read start
       rerender) - check: deploy to partisan; over CDP, a read of a note in Reading view has
       `CSS.highlights.get("local-tts-reader-word")` holding one range inside the section of the
       word being spoken, for at least 20 consecutive words; a screenshot shows the marks.
-- [ ] Follow and suppression in Reading view - check over CDP: on a long note the section being
+- [x] Follow and suppression in Reading view - check over CDP: on a long note the section being
       read stays connected and in the scroller's viewport across 10 passages; a synthetic user
       scroll stops following while the marks advance.
-- [ ] Mode toggle mid-read and an image-caption sentence - check over CDP: marks appear in the
+- [x] Mode toggle mid-read and an image-caption sentence - check over CDP: marks appear in the
       shown mode after a toggle; a caption sentence outlines the embed.
-- [ ] Mobile - check on a device if one is reachable; otherwise record "not verified on mobile"
+- [x] Mobile - check on a device if one is reachable; otherwise record "not verified on mobile"
       in the ADR and README.
-- [ ] README changelog line.
+- [x] README changelog line.
 
 ## Evidence
 
@@ -140,6 +140,22 @@ attached to the DOM.
 Gates to run at each code task: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`.
 Known environment failure: `extract`'s ICU ZWNJ check on this Mac's Node.
 
-## Next
+Implementation (2026-12-19):
+- ADR 0044, R-S03 amendment, non-negotiable 8 exception, CONTEXT.md, README written.
+- `readingAlign` suite: 21 checks pass; registry now 20 suites. `npm test` 19/20 (extract ICU
+  env failure only); typecheck ok; lint 0 errors, 30 warnings (+1: the panel button's
+  sentence-case, same rule as the existing panel name).
+- Wired in `main.ts`; `Player.getChunks()` added. Deployed to partisan.
+- Live attempt with Obsidian hidden: muted audio is paused by Chromium in a hidden window
+  ("video-only background media"), so test reads use volume 0.0001. With audio playing, 24 word
+  events produced no marks because no sections were recorded: `previewMode.rerender(true)`
+  and post-processors do not run while the window is hidden (a probe post-processor saw 0
+  calls). Not a code defect as far as observed; needs the window visible to verify.
 
-Write ADR 0044 and the `readingAlign` suite (first two tasks).
+Live verification (2026-12-20, Obsidian visible, owner approved bringing it forward): see ADR
+0044's Verification section. Found and fixed on the way: a jump to an unattached section left the
+sentence 531px above the middle (Reading view reattaches built sections without the
+post-processor); fixed with settle passes in `follow`, then 4 of 4 jumps centred. Mobile: not
+verified, no device reachable; recorded in ADR 0044. Final gates: `npm test` 19/20 (extract ICU
+env failure), typecheck ok, lint 0 errors / 30 warnings, build ok, `main.js` requires only
+obsidian and @codemirror/{state,view}.

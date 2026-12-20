@@ -11,8 +11,10 @@ API keys, no servers, no companion apps, no subscriptions.
 - **Kept audio and Generate audio** - Audio already made is kept and reused, and a whole note (or
   a folder of notes) can be generated ahead of reading, so playback has no pauses while the
   model catches up. See [Kept audio](#kept-audio).
-- **Following the text** - The sentence being read and the current word are highlighted in the
-  editor, and the view scrolls along. This works the same on kept audio.
+- **Following the text** - The sentence being read and the current word are highlighted, in the
+  editor and in Reading view, and the view scrolls along. This works the same on kept audio.
+  Reading view highlighting needs a recent WebView (Chrome 105, Safari 17.2); older ones show
+  no highlight there.
 - **Content exclusions** - Skip code blocks, frontmatter, headings, tables, tags, and your own
   patterns
 - **Playback** - Speed (applied instantly, also to kept audio), sentence and paragraph skips,
@@ -298,6 +300,9 @@ Full notices and license texts are in `THIRD_PARTY_NOTICES.md`, and are also app
   (Obsidian 1.12.3+) instead of being held in memory; audio keys no longer need `crypto.subtle`
 - A read that resumes inside a kept passage plays it from the resumed sentence, with no wait
 - A read whose first passage is kept no longer waits for the model to load
+- Highlighting in Reading view: the sentence is underlined and the word filled in the rendered
+  note, the view follows the read, and a spoken image caption outlines the image (ADR 0044)
+- The floating control bar has a button that opens the Local TTS panel
 - Generate audio runs two copies of the model at once on a desktop CPU, about 1.5x faster on an
   Apple M2
 - Small (q8) is the automatic build on Apple Silicon and other ARM desktops, as fast as Fast

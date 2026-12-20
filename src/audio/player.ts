@@ -301,6 +301,15 @@ export class Player {
 		return this.chunks[index];
 	}
 
+	/**
+	 * The whole queue, read-only. Reading view highlighting aligns every
+	 * spoken word of a section at once, and keys its cache on this array, so
+	 * a new read (a new array) is a new alignment.
+	 */
+	getChunks(): readonly SpeechChunk[] {
+		return this.chunks;
+	}
+
 	/** How many chunks the queue holds; 0 before the first play(). */
 	getChunkCount(): number {
 		return this.chunks.length;
