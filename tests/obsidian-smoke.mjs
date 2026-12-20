@@ -20,8 +20,8 @@ await new Promise((resolve, reject) => {
 });
 
 async function smoke() {
-	const plugin = app.plugins.plugins["local-tts-reader"];
-	if (!plugin) throw new Error("Local TTS Reader must be enabled");
+	const plugin = app.plugins.plugins["voxvault"];
+	if (!plugin) throw new Error("VoxVault must be enabled");
 	// A fresh engine, not the plugin's, so the smoke test neither reads nor
 	// writes kept audio.
 	const engine = new (plugin.getKokoro().constructor)(plugin.getModelStore());

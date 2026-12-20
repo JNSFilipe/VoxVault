@@ -286,6 +286,10 @@ async function downloadFiles(
 		if (signal?.aborted) return { ok: false, error: "Download cancelled", file: path, cancelled: true };
 		try {
 			onProgress({ file: path, loaded: 0, total: 0 });
+			// fetch, not requestUrl: requestUrl can neither stream nor be
+			// cancelled, and holding a 326 MB weights file in memory is what
+			// streaming to disk avoids on phones. Obsidian's lint warns here,
+			// deliberately left standing.
 			const res = await fetch(`${HF_BASE}/${path}`, { signal });
 			if (!res.ok) {
 				return {

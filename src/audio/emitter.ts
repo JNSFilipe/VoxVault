@@ -27,7 +27,7 @@ export class Emitter<Events extends Record<string, unknown>> {
 				(fn as Listener<Events[K]>)(payload);
 			} catch (err) {
 				// A broken listener must not take down playback.
-				console.error("Local TTS Reader: listener threw", err);
+				console.error("VoxVault: listener threw", err);
 			}
 		}
 	}

@@ -1,7 +1,10 @@
-# Local TTS Reader
+# VoxVault
 
 Read your notes aloud with an on-device neural voice (Kokoro) and word highlighting. No cloud, no
 API keys, no servers, no companion apps, no subscriptions.
+
+VoxVault started as a fork of [Note-Reader-Local](https://github.com/JoshShearer/Note-Reader-Local)
+by Josh Shearer. See [Credits](#credits).
 
 ## Features
 
@@ -45,13 +48,13 @@ and no CDN.
 ## Installation
 
 To install manually, copy `main.js`, `manifest.json` and `styles.css` into
-`<your vault>/.obsidian/plugins/local-tts-reader/`, then restart Obsidian and enable it under
+`<your vault>/.obsidian/plugins/voxvault/`, then restart Obsidian and enable it under
 Settings → Community plugins. There is nothing else to install; the ONNX runtime is inside
 `main.js`. From a checkout, `npm ci` then `npm run deploy -- "<path to your vault>"` builds and
 copies those three files.
 
-Then open the **Local TTS panel** (the waveform icon in the left sidebar, or the **Open Local
-TTS panel** command). Its **Get started** card has one button that downloads the voice model
+Then open the **VoxVault panel** (the waveform icon in the left sidebar, or the **VoxVault: Open
+panel** command). Its **Get started** card has one button that downloads the voice model
 recommended for your device together with a voice. Trying to read before that opens the panel
 for you.
 
@@ -152,7 +155,7 @@ Android, and treat a first-sentence wait of several seconds as normal rather tha
 
 ### "Kokoro model is not installed" or no voices in the list
 
-The model is not downloaded automatically. Open the Local TTS panel and use the **Get started**
+The model is not downloaded automatically. Open the VoxVault panel and use the **Get started**
 card, or pick a build under **Model and storage** and a voice in the **Voice library**. Each
 button states the size before you commit to it. Nothing is fetched on load, on prewarm, on first
 read or when generating audio.
@@ -172,7 +175,7 @@ text) to `local-tts-diagnostics.log` at the vault root.
 
 ## Settings
 
-Everything is in the **Local TTS panel** in the left sidebar; Obsidian's own settings dialog
+Everything is in the **VoxVault panel** in the left sidebar; Obsidian's own settings dialog
 points to it. It works the same in a desktop sidebar and on a phone, top to bottom:
 
 - **Control bar** - play, pause, stop, sentence and paragraph skips, speed. While idle, the skip
@@ -267,6 +270,17 @@ Kokoro needs the ONNX Runtime, which is about 33 MB of WebAssembly. It ships ins
 
 The trade-off is real and worth stating plainly: every install is about 10.6 MB larger for the compressed runtime, even before you download a model. What you get in exchange is that Kokoro works with no download step at all - the bundled files are inflated on load and verified against the publisher's SHA-256 after inflation - there is no URL to fail on a plane or behind a captive portal, and the three files Obsidian installs are the entire install. Model weights are still downloaded on demand, since those are data rather than executable code. Inflation uses `DecompressionStream`, which is verified on desktop Chromium but not on older Android WebViews.
 
+## Credits
+
+VoxVault is built on [Note-Reader-Local](https://github.com/JoshShearer/Note-Reader-Local) by
+**Josh Shearer**, released under the MIT License. It started as a fork of that plugin, and much of
+its foundation comes from it: the Markdown-to-speech extraction with source offsets, the
+sentence and word highlighting, the chunk player, the first Kokoro integration and the test
+suite. Josh Shearer is credited
+as a contributor to this project, and his copyright notice is kept in `LICENSE`. VoxVault
+narrowed it to one on-device engine (Kokoro) and added kept and pre-generated audio, the panel
+and Reading view highlighting.
+
 ## Contributing
 
 This is a personal project maintained for the Obsidian community. Contributions are welcome via pull request.
@@ -283,7 +297,16 @@ Full notices and license texts are in `THIRD_PARTY_NOTICES.md`, and are also app
 
 ## Changelog
 
-### Unreleased
+### 1.0.0
+
+- Renamed to **VoxVault** for the Obsidian community directory, with the plugin id `voxvault`.
+  The plugin now lives in `.obsidian/plugins/voxvault/`; an install of the earlier
+  `local-tts-reader` folder keeps its settings if `data.json` is moved across. The model, voices
+  and kept audio stay where they were (`<config folder>/local-tts/`)
+- Requires Obsidian 1.13.0 or later. Obsidian's settings search finds the panel
+- Interface wording follows Obsidian's sentence case
+
+### Earlier (as Local TTS Reader)
 
 - Kokoro is now the only engine. Speech Dispatcher, espeak-ng, Web Speech, the Read Me Offline
   bridge and Piper are removed, with automatic engine selection, fallback and the pitch control
@@ -293,7 +316,7 @@ Full notices and license texts are in `THIRD_PARTY_NOTICES.md`, and are also app
   highlighting work the same on kept audio
 - **Generate audio**: make a note's audio ahead of reading it, from the command palette, the
   panel, or the right-click menu of a note or a folder
-- A new Local TTS panel: a Get started card, a This note card with how much audio is ready,
+- A new VoxVault panel: a Get started card, a This note card with how much audio is ready,
   a voice library with samples, and plain sections in place of the engine page and its tables.
   Laid out for phones as well as the sidebar
 - Mobile: audio is unlocked inside the tap that starts a read; model downloads stream to disk
@@ -302,7 +325,7 @@ Full notices and license texts are in `THIRD_PARTY_NOTICES.md`, and are also app
 - A read whose first passage is kept no longer waits for the model to load
 - Highlighting in Reading view: the sentence is underlined and the word filled in the rendered
   note, the view follows the read, and a spoken image caption outlines the image (ADR 0044)
-- The floating control bar has a button that opens the Local TTS panel
+- The floating control bar has a button that opens the VoxVault panel
 - Generate audio runs two copies of the model at once on a desktop CPU, about 1.5x faster on an
   Apple M2
 - Small (q8) is the automatic build on Apple Silicon and other ARM desktops, as fast as Fast

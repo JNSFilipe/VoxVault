@@ -22,11 +22,11 @@ export function normaliseVaultPath(path: string): string {
  * Vault path of a plugin's own folder.
  *
  * `manifest.dir` is documented as a vault path to the plugin folder, and
- * Obsidian populates it as `<configDir>/plugins/local-tts-reader` rather than
+ * Obsidian populates it as `<configDir>/plugins/voxvault` rather than
  * the bare folder name. Older builds and hand-written manifests may still give
  * just the name, so accept either and normalise to the full path. Being
  * idempotent matters: blindly prefixing an already-prefixed value produced
- * `.obsidian/plugins/.obsidian/plugins/local-tts-reader`, which resolves to
+ * `.obsidian/plugins/.obsidian/plugins/voxvault`, which resolves to
  * nothing and is not an error the adapter reports clearly.
  *
  * `configDir` is `Vault#configDir`, passed in rather than assumed to be
@@ -41,7 +41,7 @@ export function pluginVaultPath(manifestDir: string, configDir: string): string 
 }
 
 export interface ModelStorePaths {
-	/** Vault path of the plugin folder, e.g. `.obsidian/plugins/local-tts-reader`. */
+	/** Vault path of the plugin folder, e.g. `.obsidian/plugins/voxvault`. */
 	pluginRoot: string;
 	/** Vault path of the model directory. */
 	modelDir: string;

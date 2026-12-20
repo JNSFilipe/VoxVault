@@ -22,7 +22,7 @@ function ortDistDir() {
 }
 
 const banner = `/*
-Local TTS Reader - on-device text-to-speech for Obsidian.
+VoxVault - on-device text-to-speech for Obsidian.
 Independent implementation; no code derived from any other plugin.
 */`;
 

@@ -73,7 +73,7 @@ console.log("Worker inlining verification");
 {
 	// Verify manifest.json is unchanged
 	const manifest = JSON.parse(await readFile("manifest.json", "utf8"));
-	check("manifest.json has correct id", manifest.id === "local-tts-reader");
+	check("manifest.json has correct id", manifest.id === "voxvault");
 	check("manifest.json has isDesktopOnly", manifest.isDesktopOnly === false);
 	check("manifest.json version exists", manifest.version !== undefined);
 }

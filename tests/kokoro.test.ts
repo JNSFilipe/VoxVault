@@ -107,7 +107,7 @@ let weightsMissingReason = "";
 	if (!result.available) weightsMissingReason = result.reason;
 	check(
 		"reason is the exact wording thrown elsewhere in this file (kokoro.ts's own irony fix)",
-		weightsMissingReason === "Kokoro weights are missing. Download them from the Local TTS panel.",
+		weightsMissingReason === "Kokoro weights are missing. Download them from the VoxVault panel.",
 		weightsMissingReason,
 	);
 }

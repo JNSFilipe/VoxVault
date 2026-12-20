@@ -43,7 +43,7 @@ const SAMPLE_RATE = 24000;
  */
 export const KOKORO_RELOAD_REQUIRED =
 	"The local speech engine stopped working and restarting it did not help. " +
-	"Reload Obsidian, or disable and re-enable Local TTS Reader, to use Kokoro again.";
+	"Reload Obsidian, or disable and re-enable VoxVault, to use Kokoro again.";
 
 /**
  * Model card fields for the settings page (NRL-33, R-C02).
@@ -632,7 +632,7 @@ export class KokoroEngine implements SpeechEngine {
 				if (!(await this.store.exists(file))) {
 					return {
 						available: false,
-						reason: "Kokoro's model files have not been downloaded. Download the model from the Local TTS panel.",
+						reason: "Kokoro's model files have not been downloaded. Download the model from the VoxVault panel.",
 					};
 				}
 			}
@@ -643,7 +643,7 @@ export class KokoroEngine implements SpeechEngine {
 			// Same wording thrown from loadOnce() (kokoro.ts below): the point
 			// of this ticket is that this exact sentence finally reaches the
 			// user, not a paraphrase of it.
-			return { available: false, reason: "Kokoro weights are missing. Download them from the Local TTS panel." };
+			return { available: false, reason: "Kokoro weights are missing. Download them from the VoxVault panel." };
 		} catch (err) {
 			return {
 				available: false,
@@ -716,7 +716,7 @@ export class KokoroEngine implements SpeechEngine {
 				return { device: "wasm", weights: candidate, why: `CPU with ${candidate.path}` };
 			}
 		}
-		throw new KokoroSetupError("Kokoro weights are missing. Download them from the Local TTS panel.");
+		throw new KokoroSetupError("Kokoro weights are missing. Download them from the VoxVault panel.");
 	}
 
 	async listVoices(): Promise<VoiceInfo[]> {
@@ -744,12 +744,12 @@ export class KokoroEngine implements SpeechEngine {
 
 	private async sendVoice(voice: VoiceInfo): Promise<void> {
 		const path = voiceFilePath(voice.id);
-		if (path === null) throw new Error(`${voice.id} is not a Kokoro voice. Pick one in the Local TTS panel.`);
+		if (path === null) throw new Error(`${voice.id} is not a Kokoro voice. Pick one in the VoxVault panel.`);
 		if (this.sentVoices.has(path)) return;
 		const bytes = await this.store.readOptional(path);
 		if (!bytes) {
 			throw new Error(
-				`Voice file ${path} is not downloaded. Download it from the voice library in the Local TTS panel.`,
+				`Voice file ${path} is not downloaded. Download it from the voice library in the VoxVault panel.`,
 			);
 		}
 		this.sentVoices.add(path);
@@ -890,7 +890,7 @@ export class KokoroEngine implements SpeechEngine {
 
 			const weights = await this.store.readOptional(plan.weights.path);
 			if (!weights) {
-				throw new KokoroSetupError("Kokoro weights are missing. Download them from the Local TTS panel.");
+				throw new KokoroSetupError("Kokoro weights are missing. Download them from the VoxVault panel.");
 			}
 			files.push({ path: plan.weights.path, bytes: weights });
 			const dtype = plan.weights.dtype;
@@ -898,12 +898,12 @@ export class KokoroEngine implements SpeechEngine {
 
 			const voicePath = voiceFilePath(this.voice.id);
 			if (voicePath === null) {
-				throw new KokoroSetupError(`${this.voice.id} is not a Kokoro voice. Pick one in the Local TTS panel.`);
+				throw new KokoroSetupError(`${this.voice.id} is not a Kokoro voice. Pick one in the VoxVault panel.`);
 			}
 			const voiceBytes = await this.store.readOptional(voicePath);
 			if (!voiceBytes) {
 				throw new KokoroSetupError(
-					`Voice file ${voicePath} is not downloaded. Download it from the voice library in the Local TTS panel.`,
+					`Voice file ${voicePath} is not downloaded. Download it from the voice library in the VoxVault panel.`,
 				);
 			}
 			files.push({ path: voicePath, bytes: voiceBytes });
@@ -1160,7 +1160,7 @@ export class KokoroEngine implements SpeechEngine {
 			// q4f16 weights on the WASM CPU path, whose fp16 ops can overflow.
 			throw new Error(
 				`Kokoro produced invalid audio (${bad} of ${pcm.pcm.length} samples were not numbers). ` +
-					`The current weights fail on this passage on this CPU; try the "CPU Small (q8)" weights in the Local TTS panel.`,
+					`The current weights fail on this passage on this CPU; try the "CPU Small (q8)" weights in the VoxVault panel.`,
 			);
 		}
 		const wav = pcmToWav(float32ToPcm16(pcm.pcm), sampleRate);

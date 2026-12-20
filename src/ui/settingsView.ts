@@ -1,4 +1,4 @@
-import { ItemView, PluginSettingTab, Setting, type App, type WorkspaceLeaf } from "obsidian";
+import { ItemView, PluginSettingTab, type App, type SettingDefinitionItem, type WorkspaceLeaf } from "obsidian";
 import type LocalTtsReaderPlugin from "../main";
 import { SettingsPanel } from "./settingsTab";
 import type { ControlBar } from "./controlBar";
@@ -30,7 +30,7 @@ export class SettingsView extends ItemView {
 	}
 
 	getDisplayText(): string {
-		return "Local TTS";
+		return "VoxVault";
 	}
 
 	override getIcon(): string {
@@ -72,21 +72,20 @@ export class LocalTtsSettingTab extends PluginSettingTab {
 		super(app, plugin);
 	}
 
-	override display(): void {
-		const { containerEl } = this;
-		containerEl.empty();
-		new Setting(containerEl)
-			.setName("Everything is in the Local TTS panel")
-			.setDesc(
-				"Download the voice model, pick a voice, generate audio for notes and change how notes are read in the Local TTS panel, in the left sidebar.",
-			)
-			.addButton((button) =>
-				button
-					.setButtonText("Open the Local TTS panel")
-					.setCta()
-					.onClick(() => {
-						void this.plugin.openSettingsView();
-					}),
-			);
+	/**
+	 * One row, declared rather than drawn, so Obsidian's settings search
+	 * finds the panel when someone searches for what it holds.
+	 */
+	override getSettingDefinitions(): SettingDefinitionItem[] {
+		return [
+			{
+				name: "Everything is in the VoxVault panel",
+				desc: "Download the voice model, pick a voice, generate audio for notes and change how notes are read in the VoxVault panel, in the left sidebar. Select to open it.",
+				aliases: ["voice", "speech", "text-to-speech", "read aloud", "Kokoro", "highlight", "generate audio", "sleep timer"],
+				action: () => {
+					void this.plugin.openSettingsView();
+				},
+			},
+		];
 	}
 }

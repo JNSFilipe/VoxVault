@@ -1,4 +1,4 @@
-# CONTEXT - Local TTS Reader
+# CONTEXT - VoxVault
 
 Architecture map and vocabulary. Read this before changing anything structural.
 Rules and gates live in `AGENTS.md`; the contract lives in `srs.md`.
@@ -99,7 +99,7 @@ src/
 │       ├── kokoro.worker.ts    the worker: transformers.js + ORT, network-refusing
 │       └── browser-environment.ts  hides Node from transformers.js
 └── ui/
-    ├── settingsTab.ts          the Local TTS panel: Get started, This note, Voice, then collapsible groups
+    ├── settingsTab.ts          the VoxVault panel: Get started, This note, Voice, then collapsible groups
     ├── settingsView.ts         the panel as a left-sidebar view, plus the settings-dialog pointer to it
     ├── voiceLibrary.ts         modal listing every Kokoro voice: filter, listen, download, remove, choose
     ├── downloads.ts            DownloadManager: model/voice downloads and removals, owned by the plugin

@@ -1,5 +1,5 @@
 /*
- * Two highlight layers for Local TTS Reader. The word mark is drawn over the
+ * Two highlight layers for VoxVault. The word mark is drawn over the
  * sentence mark, so they have to stay tellable apart.
  *
  * Colour cannot be what separates them. Both custom properties fall back to the

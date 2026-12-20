@@ -29,7 +29,7 @@ const SHIPPED = ["main.js", "manifest.json", "styles.css"];
 const KEEP_BY_NAME = new Set(["data.json"]);
 
 const vault = path.resolve(process.argv[2] ?? path.join(homedir(), "Documents", "Notes"));
-const dest = path.join(vault, ".obsidian", "plugins", "local-tts-reader");
+const dest = path.join(vault, ".obsidian", "plugins", "voxvault");
 
 try {
 	await access(path.join(vault, ".obsidian"));

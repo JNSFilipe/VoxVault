@@ -163,7 +163,7 @@ export class SettingsPanel {
 				head.createSpan({ cls: "local-tts-card-title", text: "Get started" });
 				card.createEl("p", {
 					text:
-						"Local TTS reads your notes with Kokoro, a neural voice that runs entirely on this device. " +
+						"VoxVault reads your notes with Kokoro, a neural voice that runs entirely on this device. " +
 						"It needs a one-time download: the voice model and one voice.",
 				});
 				const actions = card.createDiv({ cls: "local-tts-card-actions" });
@@ -349,7 +349,6 @@ export class SettingsPanel {
 			.addSlider((slider) => {
 				slider
 					.setLimits(0.5, 2, 0.05)
-					.setDynamicTooltip()
 					.setValue(this.plugin.getPlayer().getRate())
 					.onChange(async (value) => {
 						await this.plugin.setRate(value);
@@ -426,7 +425,7 @@ export class SettingsPanel {
 		const header = new Setting(containerEl)
 			.setName("Skip patterns")
 			.setDesc(
-				"Regular expressions for text to leave out, matched against the note's markdown, for example \\[\\d+:\\d+\\] for timestamps. A very complex pattern can freeze Obsidian on a long note.",
+				"Regular expressions for text to leave out, matched against the note's Markdown, for example \\[\\d+:\\d+\\] for timestamps. A very complex pattern can freeze Obsidian on a long note.",
 			);
 		const listEl = containerEl.createDiv();
 
@@ -690,8 +689,7 @@ export class SettingsPanel {
 		usage.addButton((button) =>
 			button
 				.setButtonText("Clear")
-				// setDestructive() is 1.13+, and this plugin supports 1.8.7.
-				.setWarning()
+				.setDestructive()
 				.onClick(() => {
 					new ConfirmModal(
 						this.app,
@@ -852,8 +850,7 @@ export class SettingsPanel {
 				.addSlider((slider) =>
 					slider
 						.setLimits(1, Math.max(2, navigator.hardwareConcurrency || 4), 1)
-						.setDynamicTooltip()
-						.setValue(this.plugin.settings.kokoroThreads)
+							.setValue(this.plugin.settings.kokoroThreads)
 						.onChange(async (value) => {
 							await this.plugin.setKokoroRuntime(this.plugin.settings.kokoroDevice, value);
 						}),
@@ -867,7 +864,6 @@ export class SettingsPanel {
 			.addSlider((slider) =>
 				slider
 					.setLimits(0, 8, 1)
-					.setDynamicTooltip()
 					.setValue(this.plugin.settings.bufferAhead)
 					// Through the plugin, so a running read widens or narrows its
 					// window now instead of on the next load.

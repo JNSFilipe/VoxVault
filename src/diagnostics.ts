@@ -14,7 +14,7 @@ export function trace(app: App, manifestDir: string, step: string, detail?: unkn
 		: String(fallback);
 	// Mirrored to the developer console so a session can be followed live
 	// without opening the log file. Same metadata-only content.
-	console.debug(`[Local TTS Reader] ${step}`, detail ?? "");
+	console.debug(`[VoxVault] ${step}`, detail ?? "");
 	const body = `[${new Date().toISOString()}] ${manifestDir}: ${step}\n${error}\n\n`;
 	// Serialize read-modify-write operations so simultaneous trace events do not
 	// overwrite each other. Keep the log bounded across long reading sessions.
@@ -22,11 +22,11 @@ export function trace(app: App, manifestDir: string, step: string, detail?: unkn
 		const adapter = app.vault.adapter;
 		const existing = await adapter.exists(LOG_NAME) ? await adapter.read(LOG_NAME) : "";
 		await adapter.write(LOG_NAME, (existing + body).slice(-256 * 1024));
-	}).catch(err => console.error("Local TTS diagnostics write failed", err));
+	}).catch(err => console.error("VoxVault diagnostics write failed", err));
 	writes.set(app, next);
 }
 
 export function reportError(app: App, manifestDir: string, context: string, err: unknown): void {
-	new Notice(`Local TTS Reader: ${err instanceof Error ? err.message : String(err)}`, 10000);
+	new Notice(`VoxVault: ${err instanceof Error ? err.message : String(err)}`, 10000);
 	trace(app, manifestDir, context, err);
 }

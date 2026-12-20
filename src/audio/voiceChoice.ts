@@ -111,6 +111,6 @@ export function resolveStoredVoice(
 	} else {
 		why = `no voice matches the note or app language (${noteLang || appLocale})`;
 	}
-	const notice = `${missing} Using "${voice.name}" (${voice.lang}) instead; ${why}. Pick another in the Local TTS panel.`;
+	const notice = `${missing} Using "${voice.name}" (${voice.lang}) instead; ${why}. Pick another in the VoxVault panel.`;
 	return { voice, id: voice.id, notice };
 }

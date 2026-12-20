@@ -403,7 +403,7 @@ interface DeployRun {
 
 const DEPLOY_STUBS: Record<string, string> = {
 	"main.js": "STUB main.js fresh bytes\n",
-	"manifest.json": '{"id":"local-tts-reader","stub":true}\n',
+	"manifest.json": '{"id":"voxvault","stub":true}\n',
 	"styles.css": "/* STUB styles.css fresh */\n",
 };
 
@@ -424,7 +424,7 @@ function runDeployIntoSandbox(): DeployRun {
 	const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "nrl122-deploy-"));
 	const srcDir = path.join(sandbox, "cwd");
 	const vault = path.join(sandbox, "vault");
-	const dest = path.join(vault, ".obsidian", "plugins", "local-tts-reader");
+	const dest = path.join(vault, ".obsidian", "plugins", "voxvault");
 	fs.mkdirSync(srcDir, { recursive: true });
 	fs.mkdirSync(path.join(vault, ".obsidian"), { recursive: true });
 	fs.mkdirSync(path.join(dest, "ort"), { recursive: true });
@@ -2584,7 +2584,7 @@ test("README.md exists", () => {
 test("README.md is not empty", () => {
 	const content = fs.readFileSync(README_FILE, "utf-8");
 	assert(content.length > 100, "README.md is too short");
-	assertMatch(content, /Local TTS Reader/, "README.md missing project name");
+	assertMatch(content, /VoxVault/, "README.md missing project name");
 	assertMatch(content, /on-device/, "README.md missing on-device mention");
 	assertMatch(content, /privacy/i, "README.md missing privacy mention");
 });

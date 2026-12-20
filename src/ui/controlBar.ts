@@ -188,7 +188,7 @@ export class ControlBar {
 		if (!this.inline) {
 			const panelBtn = sections.createEl("button", {
 				cls: "local-tts-cb-btn",
-				attr: { "aria-label": "Open the Local TTS panel", type: "button" },
+				attr: { "aria-label": "Open the VoxVault panel", type: "button" },
 			});
 			setIcon(panelBtn, "settings");
 			panelBtn.addEventListener("click", () => void this.plugin.openSettingsView());

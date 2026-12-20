@@ -1,4 +1,4 @@
-# Local TTS Reader - agent instructions
+# VoxVault - agent instructions
 
 An Obsidian community plugin that reads notes aloud entirely on-device with the
 Kokoro neural model, which the plugin downloads on request, with source-offset
@@ -62,7 +62,7 @@ The detailed reasons and mutation evidence are in `docs/agent-history.md` under
 “Quality gates” and the suite-count entry.
 
 ```bash
-npm run deploy -- <vault>   # builds and deploys three files to <vault>/.obsidian/plugins/local-tts-reader/ (default vault ~/Documents/Notes); prunes other top-level entries except data.json and dotfiles
+npm run deploy -- <vault>   # builds and deploys three files to <vault>/.obsidian/plugins/voxvault/ (default vault ~/Documents/Notes); prunes other top-level entries except data.json and dotfiles
 npm run test:obsidian      # CDP smoke test; requires Obsidian with --remote-debugging-port=9222
 npm run test:inline-worker # separate production-bundle check, outside npm test's bare-Node chain
 ```

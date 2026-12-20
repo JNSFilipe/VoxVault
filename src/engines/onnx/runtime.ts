@@ -48,7 +48,7 @@ export async function unpackRuntimeFile(file: PackedRuntimeFile): Promise<ArrayB
 	const digest = await crypto.subtle.digest("SHA-256", bytes);
 	const actual = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 	if (actual !== file.sha256) {
-		throw new Error("Bundled ONNX Runtime is corrupted. Reinstall Local TTS Reader.");
+		throw new Error("Bundled ONNX Runtime is corrupted. Reinstall VoxVault.");
 	}
 	return bytes;
 }
@@ -66,6 +66,6 @@ export async function readBundledRuntime(name: string): Promise<ArrayBuffer> {
 	const files = typeof __ORT_ASSETS__ === "undefined" ? undefined : __ORT_ASSETS__;
 	const file =
 		files && Object.prototype.hasOwnProperty.call(files, name) ? files[name] : undefined;
-	if (!file) throw new Error(`Bundled ONNX Runtime is missing "${name}". Reinstall Local TTS Reader.`);
+	if (!file) throw new Error(`Bundled ONNX Runtime is missing "${name}". Reinstall VoxVault.`);
 	return await unpackRuntimeFile(file);
 }

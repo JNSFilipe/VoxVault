@@ -328,7 +328,7 @@ export default class LocalTtsReaderPlugin extends Plugin {
 		});
 
 		this.player.on("progress", (progress) => {
-			console.debug(`[Local TTS Reader] progress: chunk ${progress.chunkIndex + 1}/${progress.total}`);
+			console.debug(`[VoxVault] progress: chunk ${progress.chunkIndex + 1}/${progress.total}`);
 			// Track reading position for resume.
 			//
 			// The path comes from the player, not from the active view. The
@@ -352,7 +352,7 @@ export default class LocalTtsReaderPlugin extends Plugin {
 		});
 
 		this.player.on("state", (state) => {
-			console.debug(`[Local TTS Reader] player state: ${state} (chunk ${this.player.getIndex() + 1})`);
+			console.debug(`[VoxVault] player state: ${state} (chunk ${this.player.getIndex() + 1})`);
 			if (state === "finished" || state === "idle") {
 				this.clearBothHighlights();
 				if (this.readInfo) this.setReadInfo(null);
@@ -451,12 +451,12 @@ export default class LocalTtsReaderPlugin extends Plugin {
 			"local-tts-play-cursor",
 			wave + badge('<path d="M17 22h-1a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4h1M7 22h1a4 4 0 0 0 4-4v-1M7 2h1a4 4 0 0 1 4 4v1"/>'),
 		);
-		this.addRibbonIcon("local-tts-play-note", "Read note aloud (Text-to-speech)", () => {
+		this.addRibbonIcon("local-tts-play-note", "Read note aloud (text-to-speech)", () => {
 			void this.readActiveNote().catch((err: unknown) => {
 				reportError(this.app, this.manifest.dir!, "readActiveNote failed", err);
 			});
 		});
-		this.addRibbonIcon("local-tts-play-cursor", "Play from cursor or selection (Text-to-speech)", () => {
+		this.addRibbonIcon("local-tts-play-cursor", "Play from cursor or selection (text-to-speech)", () => {
 			this.playFromCursorOrSelection();
 		});
 
@@ -482,7 +482,7 @@ export default class LocalTtsReaderPlugin extends Plugin {
 				if (editor.somethingSelected()) {
 					menu.addItem((item) =>
 						item
-							.setTitle("Play selection (Text-to-speech)")
+							.setTitle("Play selection (text-to-speech)")
 							.setIcon("play")
 							.onClick(() => {
 								const from = editor.posToOffset(editor.getCursor("from"));
@@ -494,7 +494,7 @@ export default class LocalTtsReaderPlugin extends Plugin {
 				}
 				menu.addItem((item) =>
 					item
-						.setTitle("Play from cursor (Text-to-speech)")
+						.setTitle("Play from cursor (text-to-speech)")
 						.setIcon("play")
 						.onClick(() => {
 							void this.readFromCursor(editor.posToOffset(editor.getCursor()));
@@ -582,7 +582,7 @@ export default class LocalTtsReaderPlugin extends Plugin {
 				if (notes.length === 0) return;
 				menu.addItem((item) =>
 					item
-						.setTitle(file instanceof TFolder ? "Generate audio for notes in folder (Text-to-speech)" : "Generate audio (Text-to-speech)")
+						.setTitle(file instanceof TFolder ? "Generate audio for notes in folder (text-to-speech)" : "Generate audio (text-to-speech)")
 						.setIcon("volume-2")
 						.onClick(() => void this.generateAudio(notes, file.name)),
 				);
@@ -593,7 +593,7 @@ export default class LocalTtsReaderPlugin extends Plugin {
 		this.addSettingTab(new LocalTtsSettingTab(this.app, this));
 		this.addCommand({
 			id: "open-settings-view",
-			name: "Open Local TTS panel",
+			name: "Open panel",
 			callback: () => {
 				void this.openSettingsView();
 			},
@@ -999,10 +999,10 @@ export default class LocalTtsReaderPlugin extends Plugin {
 		if (!missing) return true;
 		new Notice(
 			missing.missing === "device"
-				? `Local TTS Reader: ${missing.reason}`
+				? `VoxVault: ${missing.reason}`
 				: missing.missing === "model"
-					? "Local TTS Reader: download the voice model first. It is a one-time download, in the Local TTS panel."
-					: "Local TTS Reader: download a voice first, in the Local TTS panel.",
+					? "VoxVault: download the voice model first. It is a one-time download, in the VoxVault panel."
+					: "VoxVault: download a voice first, in the VoxVault panel.",
 			8000,
 		);
 		await this.openSettingsView();
@@ -1430,7 +1430,7 @@ export default class LocalTtsReaderPlugin extends Plugin {
 			this.settings.voiceId = resolved.id;
 			await this.saveSettings();
 		}
-		if (resolved.notice) new Notice(`Local TTS Reader: ${resolved.notice}`, 8000);
+		if (resolved.notice) new Notice(`VoxVault: ${resolved.notice}`, 8000);
 	}
 
 	stopReading(): void {

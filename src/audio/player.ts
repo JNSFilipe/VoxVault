@@ -615,7 +615,7 @@ export class Player {
 		this.audio.playbackRate = this.rate;
 		if (startAt > 0) this.audio.currentTime = startAt;
 		console.debug(
-			`[Local TTS Reader] playing passage ${unit.first + 1}-${unit.last + 1}: ${audio.byteLength} bytes, ~${Math.round(durationMs)} ms, rate ${this.rate}`,
+			`[VoxVault] playing passage ${unit.first + 1}-${unit.last + 1}: ${audio.byteLength} bytes, ~${Math.round(durationMs)} ms, rate ${this.rate}`,
 		);
 
 		await new Promise<void>((resolve, reject) => {

@@ -1,6 +1,6 @@
 # Third-party notices
 
-Local TTS Reader's own source code is licensed under the MIT License (see `LICENSE`).
+VoxVault's own source code is licensed under the MIT License (see `LICENSE`).
 
 The released `main.js` is a bundle. Besides this plugin's code, it contains the
 third-party software listed below, each under its own license. The full text of every
